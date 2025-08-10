@@ -1,93 +1,53 @@
-# mod_inventario.py
+import csv
 
-from conexion import conectar_libreoffice, abrir_base_de_datos
+ARCHIVO_INVENTARIO = "base_inventario.csv"
 
-RUTA_BASE = "/home/samueluide/Escritorio/MiProyecto/Proyecto terminado.odb"
-
-# Iniciar conexión con LibreOffice y abrir la base de datos
-context, desktop = conectar_libreoffice()
-document = abrir_base_de_datos(desktop, RUTA_BASE)
-
-def get_database_document():
-    if document is None:
-        raise Exception("Base de datos no conectada")
-    return document
-
-def ejecutar_consulta_sql(sql):
-    base = get_database_document()
-    conexion = base.DataSource.getConnection("", "")
-    sentencia = conexion.createStatement()
+def agregar_equipo(nombre, descripcion, cantidad):
+    archivo_existe = csv.path.exists(ARCHIVO_INVENTARIO)
     try:
-        sentencia.executeUpdate(sql)
-        conexion.close()
+        with open(ARCHIVO_INVENTARIO, mode='a', newline='', encoding='latin-1') as archivo:
+            campos = ['nombre', 'descripcion', 'cantidad']
+            escritor = csv.DictWriter(archivo, fieldnames=campos)
+
+            # Si no existe o está vacío, escribe la cabecera
+            if not archivo_existe or csv.path.getsize(ARCHIVO_INVENTARIO) == 0:
+                escritor.writeheader()
+
+            escritor.writerow({'nombre': nombre, 'descripcion': descripcion, 'cantidad': cantidad})
+        print("Equipo agregado correctamente.")
         return True
     except Exception as e:
-        print(f"Error al ejecutar SQL: {e}")
-        conexion.close()
+        print(f"Error al agregar equipo: {e}")
         return False
 
-def consultar_sql(sql):
-    base = get_database_document()
-    conexion = base.DataSource.getConnection("", "")
-    consulta = conexion.createStatement()
+def mostrar_inventario():
     try:
-        resultSet = consulta.executeQuery(sql)
-        columnas = [resultSet.getMetaData().getColumnName(i) for i in range(1, resultSet.getMetaData().getColumnCount() + 1)]
-        filas = []
-        while resultSet.next():
-            fila = {}
-            for col in range(len(columnas)):
-                fila[columnas[col]] = resultSet.getObject(col + 1)
-            filas.append(fila)
-        conexion.close()
-        return filas
+        with open(ARCHIVO_INVENTARIO, newline='', encoding='latin-1') as archivo:
+            lector = csv.DictReader(archivo)
+            print("\n--- Inventario de Equipos ---")
+            for fila in lector:
+                print(f"- {fila['nombre']} | {fila['descripcion']} | {fila['cantidad']}")
+    except FileNotFoundError:
+        print("No hay registros de inventario aún.")
     except Exception as e:
-        print(f"Error en consulta SQL: {e}")
-        conexion.close()
-        return []
+        print(f"Error al mostrar inventario: {e}")
 
-# Funciones para el inventario de equipos
+def menu_inventario():
+    while True:
+        print("\n--- Menú Inventario ---")
+        print("1. Agregar Equipo")
+        print("2. Mostrar Inventario")
+        print("3. Volver")
+        opcion = input("Selecciona una opción: ")
 
-def agregar_equipo(nombre, marca, modelo, fecha, estado, observacion):
-    sql = f"INSERT INTO InventarioEquipos (nombre, marca, modelo, fecha, estado, observacion) VALUES ('{nombre}', '{marca}', '{modelo}', '{fecha}', '{estado}', '{observacion}')"
-    return ejecutar_consulta_sql(sql)
-
-def obtener_equipos():
-    sql = "SELECT * FROM InventarioEquipos"
-    return consultar_sql(sql)
-
-def mostrar_equipos():
-    equipos = obtener_equipos()
-    if not equipos:
-        print("No hay equipos registrados.")
-        return
-    print("\n--- Inventario de Equipos ---")
-    for e in equipos:
-        print(f"""
-🛠️ Equipo:
-- Nombre: {e['nombre']}
-- Marca: {e['marca']}
-- Modelo: {e['modelo']}
-- Fecha: {e['fecha']}
-- Estado: {e['estado']}
-- Observación: {e['observacion']}
-        """)
-
-# Menú para agregar y mostrar equipos
-
-def agregar_equipo_menu():
-    print("\n--- Agregar al Inventario de Equipos ---")
-    nombre = input("Nombre del electrodoméstico: ").strip().title()
-    marca = input("Marca: ").strip().title()
-    modelo = input("Modelo: ").strip()
-    fecha = input("Fecha de compra (dd/mm/aaaa): ").strip()
-    estado = input("Estado (Nuevo / Usado / Dañado): ").strip().capitalize()
-    observacion = input("Observación: ").strip()
-    exito = agregar_equipo(nombre, marca, modelo, fecha, estado, observacion)
-    if exito:
-        print("Equipo registrado correctamente.\n")
-    else:
-        print("Error al registrar equipo.\n")
-
-def mostrar_equipos_menu():
-    mostrar_equipos()
+        if opcion == "1":
+            nombre = input("Nombre del equipo: ").strip().title()
+            descripcion = input("Descripción: ").strip()
+            cantidad = input("Cantidad: ").strip()
+            agregar_equipo(nombre, descripcion, cantidad)
+        elif opcion == "2":
+            mostrar_inventario()
+        elif opcion == "3":
+            break
+        else:
+            print("Opción inválida. Intenta de nuevo.")

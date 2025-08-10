@@ -1,58 +1,54 @@
-# mod_libro.py
-from conexion import conectar_libreoffice, abrir_base_de_datos
+import csv
+import os
 
-RUTA_BASE = "/home/samueluide/Escritorio/MiProyecto/Proyecto terminado.odb"
+ARCHIVO_LIBRO = "base_libro.csv"
 
-context, desktop = conectar_libreoffice()
-document = None
-if desktop:
-    document = abrir_base_de_datos(desktop, RUTA_BASE)
-
-def get_database_document():
-    if document is None:
-        raise Exception("Base de datos no conectada")
-    return document
-
-def ejecutar_consulta_sql(sql):
-    base = get_database_document()
-    conexion = base.DataSource.getConnection("", "", "")
-    sentencia = conexion.createStatement()
+def agregar_registro(fecha, tipo, descripcion, monto):
+    archivo_existe = os.path.exists(ARCHIVO_LIBRO)
     try:
-        sentencia.executeUpdate(sql)
-        conexion.close()
+        with open(ARCHIVO_LIBRO, mode='a', newline='', encoding='latin-1') as archivo:
+            campos = ['fecha', 'tipo', 'descripcion', 'monto']
+            escritor = csv.DictWriter(archivo, fieldnames=campos)
+
+            if not archivo_existe or os.path.getsize(ARCHIVO_LIBRO) == 0:
+                escritor.writeheader()
+
+            escritor.writerow({'fecha': fecha, 'tipo': tipo, 'descripcion': descripcion, 'monto': monto})
+        print("Registro agregado correctamente.")
         return True
     except Exception as e:
-        print(f"Error al ejecutar SQL: {e}")
-        conexion.close()
+        print(f"Error al agregar registro: {e}")
         return False
 
-def consultar_sql(sql):
-    base = get_database_document()
-    conexion = base.DataSource.getConnection("", "", "")
-    consulta = conexion.createStatement()
+def mostrar_registros():
     try:
-        resultSet = consulta.executeQuery(sql)
-        columnas = [resultSet.getMetaData().getColumnName(i) for i in range(1, resultSet.getMetaData().getColumnCount() + 1)]
-        filas = []
-        while resultSet.next():
-            fila = {}
-            for col in range(len(columnas)):
-                fila[columnas[col]] = resultSet.getObject(col + 1)
-            filas.append(fila)
-        conexion.close()
-        return filas
+        with open(ARCHIVO_LIBRO, newline='', encoding='latin-1') as archivo:
+            lector = csv.DictReader(archivo)
+            print("\n--- Libro Contable ---")
+            for fila in lector:
+                print(f"- Fecha: {fila['fecha']} | Tipo: {fila['tipo']} | Descripción: {fila['descripcion']} | Monto: {fila['monto']}")
+    except FileNotFoundError:
+        print("No hay registros en el libro contable aún.")
     except Exception as e:
-        print(f"Error en consulta SQL: {e}")
-        conexion.close()
-        return []
+        print(f"Error al mostrar registros: {e}")
 
-def agregar_libro(fecha, tipo, descripcion, monto):
-    sql = f"""
-    INSERT INTO libro_contable (fecha, tipo, descripcion, monto)
-    VALUES ('{fecha}', '{tipo}', '{descripcion}', '{monto}')
-    """
-    return ejecutar_consulta_sql(sql)
+def menu_libro():
+    while True:
+        print("\n--- Menú Libro Contable ---")
+        print("1. Agregar registro")
+        print("2. Mostrar registros")
+        print("3. Volver")
+        opcion = input("Selecciona una opción: ")
 
-def obtener_registros_libro():
-    sql = "SELECT * FROM libro_contable"
-    return consultar_sql(sql)
+        if opcion == "1":
+            fecha = input("Fecha (dd/mm/aaaa): ").strip()
+            tipo = input("Tipo de movimiento (Ingreso / Egreso): ").strip().capitalize()
+            descripcion = input("Descripción: ").strip()
+            monto = input("Monto: ").strip()
+            agregar_registro(fecha, tipo, descripcion, monto)
+        elif opcion == "2":
+            mostrar_registros()
+        elif opcion == "3":
+            break
+        else:
+            print("Opción inválida. Intenta de nuevo.")
